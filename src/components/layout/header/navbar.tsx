@@ -11,20 +11,11 @@ import ThemeToggle from "~/components/shared/theme-toggle";
 import { buttonVariants } from "~/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "~/components/ui/sheet";
 import { cn } from "~/lib/utils";
-export default function Navbar({
-  session,
-  headerText,
-}: {
-  session: Session;
-  headerText: {
-    changelog: string;
-    about: string;
-    login: string;
-    dashboard: string;
-    [key: string]: string;
-  };
-}) {
+import { useScopedI18n } from "~/locales/client";
+
+export default function Navbar({ session }: { session: Session }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const t = useScopedI18n("header");
   return (
     <nav className="flex h-full items-center justify-between">
       <Link href="/" className="flex items-center text-2xl font-bold">
@@ -43,13 +34,13 @@ export default function Navbar({
             href="/changelog"
             className="font-semibold hover:underline hover:underline-offset-4"
           >
-            {headerText.changelog}
+            {t("changelog")}
           </Link>
           <Link
             href="/about"
             className="font-semibold hover:underline hover:underline-offset-4"
           >
-            {headerText.about}
+            {t("about")}
           </Link>
         </div>
         <div className="flex items-center gap-x-2">
@@ -66,11 +57,11 @@ export default function Navbar({
               )}
               onClick={() => setIsModalOpen(false)}
             >
-              {headerText.dashboard}
+              {t("dashboard")}
             </Link>
           ) : (
             <Link href="/login" className={buttonVariants()}>
-              {headerText.login}
+              {t("login")}
             </Link>
           )}
         </div>
@@ -88,14 +79,14 @@ export default function Navbar({
                 className="block font-semibold hover:underline hover:underline-offset-4"
                 onClick={() => setIsModalOpen(false)}
               >
-                {headerText.changelog}
+                {t("changelog")}
               </Link>
               <Link
                 href="/about"
                 className="block font-semibold hover:underline hover:underline-offset-4"
                 onClick={() => setIsModalOpen(false)}
               >
-                {headerText.about}
+                {t("about")}
               </Link>
               {session ? (
                 <>
@@ -104,7 +95,7 @@ export default function Navbar({
                     className="block font-semibold hover:underline hover:underline-offset-4"
                     onClick={() => setIsModalOpen(false)}
                   >
-                    {headerText.dashboard}
+                    {t("dashboard")}
                   </Link>
                   <LogoutButton className="!mt-20" />
                 </>
@@ -114,7 +105,7 @@ export default function Navbar({
                   className={buttonVariants()}
                   onClick={() => setIsModalOpen(false)}
                 >
-                  {headerText.login}
+                  {t("login")}
                 </Link>
               )}
             </div>

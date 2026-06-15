@@ -55,6 +55,9 @@ export default {
   billing: {
     title: "Subscription",
     currentPlan: "Currently on the {plan} plan.",
+    freeDescription:
+      "You can create up to 3 Projects. Upgrade to the PRO plan for unlimited projects.",
+    proDescription: "Now you have unlimited projects!",
     manageSubscription: "Manage Subscription",
     upgradeToPro: "Upgrade to PRO",
     cancelNotice: "Your plan will be canceled on ",

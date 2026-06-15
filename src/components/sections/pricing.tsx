@@ -1,10 +1,10 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
+import { pricingPlans } from "~/config/subscription";
 import { getCurrentSession } from "~/lib/server/auth/session";
 import { getUserSubscriptionPlan } from "~/lib/server/payment";
 import { cn } from "~/lib/utils";
-import { getScopedI18n } from "~/locales/server";
-import { freePlan, proPlan } from "~/config/subscription";
+import { getI18n, getScopedI18n } from "~/locales/server";
 import { Badge } from "../ui/badge";
 import { buttonVariants } from "../ui/button";
 import {
@@ -16,52 +16,11 @@ import {
   CardTitle,
 } from "../ui/card";
 
-interface PlanFeature {
-  text: string;
-  included: boolean;
-}
-
-interface Plan {
-  title: string;
-  description: string;
-  price: number;
-  isPro: boolean;
-  features: PlanFeature[];
-}
-
 export default async function Pricing() {
   const { user } = await getCurrentSession();
   const subscription = user ? await getUserSubscriptionPlan(user.id) : null;
   const t = await getScopedI18n("pricing");
-
-  const plans: Plan[] = [
-    {
-      title: t("freePlan"),
-      description: t("freeDescription"),
-      price: 0,
-      isPro: false,
-      features: [
-        { text: t("free.projects"), included: true },
-        { text: t("free.analytics"), included: true },
-        { text: t("free.support"), included: true },
-        { text: t("free.customDomains"), included: false },
-        { text: t("free.prioritySupport"), included: false },
-      ],
-    },
-    {
-      title: t("proPlan"),
-      description: t("proDescription"),
-      price: 10,
-      isPro: true,
-      features: [
-        { text: t("pro.projects"), included: true },
-        { text: t("pro.analytics"), included: true },
-        { text: t("pro.support"), included: true },
-        { text: t("pro.customDomains"), included: true },
-        { text: t("pro.prioritySupport"), included: true },
-      ],
-    },
-  ];
+  const fullT = await getI18n();
 
   return (
     <section>
@@ -75,14 +34,14 @@ export default async function Pricing() {
           </p>
         </div>
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:mx-auto lg:max-w-4xl">
-          {plans.map((plan) => {
+          {pricingPlans.map((plan) => {
             const isCurrentPlan = subscription
               ? plan.isPro === subscription.isPro
               : false;
 
             return (
               <Card
-                key={plan.isPro ? "pro" : "free"}
+                key={plan.id}
                 className={cn(
                   "relative flex flex-col transition duration-200 ease-in-out",
                   {
@@ -92,13 +51,15 @@ export default async function Pricing() {
                 )}
               >
                 <CardHeader>
-                  <CardTitle>{plan.title}</CardTitle>
+                  <CardTitle>{t(plan.titleKey as any)}</CardTitle>
                   {isCurrentPlan && (
                     <Badge variant="outline" className="absolute right-4 top-4">
                       {t("currentPlan")}
                     </Badge>
                   )}
-                  <CardDescription>{plan.description}</CardDescription>
+                  <CardDescription>
+                    {t(plan.descriptionKey as any)}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1">
                   <p className="mb-6 mt-2 flex items-baseline justify-center gap-x-2">
@@ -126,7 +87,9 @@ export default async function Pricing() {
                               !feature.included,
                           })}
                         >
-                          {feature.text}
+                          {fullT(
+                            `pricing.${plan.id}.${feature.key}` as any
+                          )}
                         </span>
                       </li>
                     ))}

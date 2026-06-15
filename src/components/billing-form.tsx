@@ -64,7 +64,9 @@ export function BillingForm({
           </CardDescription>
         </CardHeader>
         <CardContent className="font-medium">
-          {subscriptionPlan.description}
+          {subscriptionPlan.isPro
+            ? t("proDescription")
+            : t("freeDescription")}
         </CardContent>
         <CardFooter className="flex flex-col items-start space-y-2 md:flex-row md:justify-between md:space-x-0">
           <Button type="submit" role="link" disabled={isLoading}>
