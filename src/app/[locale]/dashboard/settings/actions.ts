@@ -7,10 +7,14 @@ import { utapi } from "~/lib/server/upload";
 import { getImageKeyFromUrl, isOurCdnUrl } from "~/lib/utils";
 import { settingsSchema, type payload } from "~/types";
 
-export const updateUser = async (id: string, payload: payload) => {
+export type UpdateUserResult =
+  | { success: true }
+  | { success: false; code: "UNAUTHORIZED" | "VALIDATION" | "UNKNOWN"; message: string };
+
+export const updateUser = async (id: string, payload: payload): Promise<UpdateUserResult> => {
   const { session, user } = await getCurrentSession();
   if (!session || user.id !== id) {
-    throw new Error("Unauthorized");
+    return { success: false, code: "UNAUTHORIZED", message: "Session expired. Please log in again." };
   }
 
   const updateUserSchema = settingsSchema.omit({ email: true });
@@ -19,20 +23,26 @@ export const updateUser = async (id: string, payload: payload) => {
     const issues = validated.error.issues
       .map((i) => `${i.path.join(".")}: ${i.message}`)
       .join(", ");
-    throw new Error(`Validation failed: ${issues}`);
+    return { success: false, code: "VALIDATION", message: issues };
   }
 
-  const allowedFields = {
-    name: validated.data.name,
-    picture: validated.data.picture,
-  };
+  try {
+    const allowedFields = {
+      name: validated.data.name,
+      picture: validated.data.picture,
+    };
 
-  await prisma.user.update({
-    where: { id },
-    data: allowedFields,
-  });
+    await prisma.user.update({
+      where: { id },
+      data: allowedFields,
+    });
 
-  revalidatePath("/dashboard/settings");
+    revalidatePath("/dashboard/settings");
+    return { success: true };
+  } catch (error) {
+    console.error("Update user DB error:", error);
+    return { success: false, code: "UNKNOWN", message: "Something went wrong. Please try again." };
+  }
 };
 
 export async function removeUserOldImageFromCDN(

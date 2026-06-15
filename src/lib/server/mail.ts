@@ -2,6 +2,7 @@ import ThanksTemp from "emails/thanks";
 import VerificationTemp from "emails/verification";
 import { Resend } from "resend";
 import { z } from "zod";
+import { EmailServiceError, InputError } from "~/lib/errors";
 import { type SendOTPProps, type SendWelcomeEmailProps } from "~/types";
 import { generateId } from "../utils";
 import { ReactNode } from "react";
@@ -43,14 +44,12 @@ export const sendWelcomeEmail = async ({
 export const sendOTP = async ({ toMail, code, userName }: SendOTPProps) => {
   const emailValid = emailSchema.safeParse(toMail);
   if (!emailValid.success) {
-    console.error("Invalid email address for OTP:", toMail);
-    throw new Error("Invalid email address");
+    throw new InputError("Invalid email address");
   }
 
   const codeValid = otpCodeSchema.safeParse(code);
   if (!codeValid.success) {
-    console.error("Invalid OTP code format:", code);
-    throw new Error("Invalid OTP code format");
+    throw new InputError("Invalid OTP code format");
   }
 
   const subject = "OTP for ChadNext";
@@ -68,7 +67,6 @@ export const sendOTP = async ({ toMail, code, userName }: SendOTPProps) => {
       text: "",
     });
   } catch (error) {
-    console.error("Failed to send OTP email:", error);
-    throw new Error("Failed to send verification email. Please try again.");
+    throw new EmailServiceError("Failed to send verification email", error);
   }
 };

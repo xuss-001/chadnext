@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EmailServiceError, InputError } from "~/lib/errors";
 import { generateEmailVerificationCode } from "~/lib/server/auth";
 import { prisma } from "~/lib/server/db";
 import { sendOTP } from "~/lib/server/mail";
@@ -43,10 +44,27 @@ export const POST = async (req: Request) => {
       status: 200,
     });
   } catch (error) {
-    console.error("Send OTP error:", error);
+    if (error instanceof InputError) {
+      return new Response(JSON.stringify({ error: error.message }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
 
+    if (error instanceof EmailServiceError) {
+      console.error("Email service error:", error.cause);
+      return new Response(
+        JSON.stringify({ error: "Failed to send verification email. Please try again later." }),
+        {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    console.error("Send OTP unexpected error:", error);
     return new Response(
-      JSON.stringify({ error: "Failed to send verification code" }),
+      JSON.stringify({ error: "Internal server error" }),
       {
         status: 500,
         headers: { "Content-Type": "application/json" },

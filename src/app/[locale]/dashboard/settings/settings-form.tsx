@@ -24,6 +24,7 @@ import {
   removeNewImageFromCDN,
   removeUserOldImageFromCDN,
   updateUser,
+  type UpdateUserResult,
 } from "./actions";
 
 const ImageUploadModal = dynamic(
@@ -71,28 +72,18 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
         if (currentUser.picture && isImageChanged) {
           await removeUserOldImageFromCDN(data.picture, currentUser.picture);
         }
-        await updateUser(currentUser.id, data);
-        toast({ title: "Updated successfully!" });
+        const result: UpdateUserResult = await updateUser(currentUser.id, data);
+        if (result.success) {
+          toast({ title: "Updated successfully!" });
+        } else {
+          toast({ title: result.message, variant: "destructive" });
+        }
       } catch (error) {
         console.error("Settings update error:", error);
-        const message = error instanceof Error ? error.message : "Unknown error";
-
-        if (message.includes("Unauthorized")) {
-          toast({
-            title: "Session expired. Please log in again.",
-            variant: "destructive",
-          });
-        } else if (message.startsWith("Validation failed:")) {
-          toast({
-            title: message.replace("Validation failed: ", ""),
-            variant: "destructive",
-          });
-        } else {
-          toast({
-            title: "Something went wrong. Please try again.",
-            variant: "destructive",
-          });
-        }
+        toast({
+          title: "Something went wrong. Please try again.",
+          variant: "destructive",
+        });
       }
     });
   });
