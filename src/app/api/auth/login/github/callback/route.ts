@@ -85,8 +85,11 @@ export const GET = async (request: Request) => {
       },
     });
 
-    if (githubUser.email) {
-      sendWelcomeEmail({ toMail: newUser.email!, userName: newUser.name! });
+    if (githubUser.email && newUser.name) {
+      sendWelcomeEmail({
+        toMail: newUser.email!,
+        userName: newUser.name.split(" ")[0] || newUser.name,
+      }).catch((e) => console.error("Welcome email failed (non-blocking):", e));
     }
     const sessionTokenCookie = generateSessionToken();
     const session = await createSession(sessionTokenCookie, newUser.id);
