@@ -25,134 +25,147 @@ const projectSchema = z.object({
     ),
 });
 
-type Payload = z.infer<typeof projectSchema>;
+type ProjectPayload = z.infer<typeof projectSchema>;
 
-export async function createProject(rawPayload: unknown) {
-  const { user, session } = await getCurrentSession();
+type ActionResult<T = void> =
+  | { success: true; data: T }
+  | { success: false; error: string };
 
-  if (!session || !user) {
-    throw new Error("Unauthorized");
-  }
+function requireAuth() {
+  return getCurrentSession().then(({ user, session }) => {
+    if (!session || !user) {
+      throw new Error("Unauthorized");
+    }
+    return user;
+  });
+}
+
+export async function createProject(
+  rawPayload: unknown
+): Promise<ActionResult> {
+  const user = await requireAuth();
 
   const parsed = projectSchema.safeParse(rawPayload);
   if (!parsed.success) {
-    throw new Error(parsed.error.issues.map((i) => i.message).join(", "));
+    return {
+      success: false,
+      error: parsed.error.issues.map((i) => i.message).join(", "),
+    };
   }
 
-  const subscriptionPlan = await getUserSubscriptionPlan(user.id);
-  if (!subscriptionPlan.isPro) {
-    const count = await prisma.project.count({
-      where: { userId: user.id },
-    });
-    if (count >= MAX_FREE_PROJECTS) {
-      throw new Error(
-        "Free plan limit reached. Please upgrade to create more projects."
-      );
-    }
-  }
+  try {
+    await prisma.$transaction(async (tx) => {
+      const subscriptionPlan = await getUserSubscriptionPlan(user.id);
+      if (!subscriptionPlan.isPro) {
+        const count = await tx.project.count({
+          where: { userId: user.id },
+        });
+        if (count >= MAX_FREE_PROJECTS) {
+          throw new Error("__FREE_PLAN_LIMIT__");
+        }
+      }
 
-  await prisma.project.create({
-    data: {
-      ...parsed.data,
-      user: {
-        connect: {
-          id: user.id,
+      await tx.project.create({
+        data: {
+          ...parsed.data,
+          user: {
+            connect: { id: user.id },
+          },
         },
-      },
-    },
-  });
+      });
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "__FREE_PLAN_LIMIT__"
+    ) {
+      return {
+        success: false,
+        error:
+          "Free plan limit reached. Please upgrade to create more projects.",
+      };
+    }
+    return {
+      success: false,
+      error: "Failed to create project. Please try again.",
+    };
+  }
 
   revalidatePath(`/dashboard/projects`);
+  return { success: true, data: undefined };
 }
 
 export async function checkIfFreePlanLimitReached() {
-  const { user, session } = await getCurrentSession();
-
-  if (!session || !user) {
-    throw new Error("Unauthorized");
-  }
+  const user = await requireAuth();
 
   const subscriptionPlan = await getUserSubscriptionPlan(user.id);
-
   if (subscriptionPlan.isPro) return false;
 
   const count = await prisma.project.count({
-    where: {
-      userId: user.id,
-    },
+    where: { userId: user.id },
   });
 
   return count >= MAX_FREE_PROJECTS;
 }
 
-export async function getProjects() {
-  const { user, session } = await getCurrentSession();
-
-  if (!session || !user) {
-    throw new Error("Unauthorized");
-  }
+export async function getProjects(): Promise<Project[]> {
+  const user = await requireAuth();
 
   const projects = await prisma.project.findMany({
-    where: {
-      userId: user.id,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
+    where: { userId: user.id },
+    orderBy: { createdAt: "desc" },
   });
-  return projects as Project[];
+  return projects;
 }
 
-export async function getProjectById(id: string) {
-  const { user, session } = await getCurrentSession();
+export async function getProjectById(
+  id: string
+): Promise<Project | null> {
+  const user = await requireAuth();
 
-  if (!session || !user) {
-    throw new Error("Unauthorized");
-  }
-
-  const project = await prisma.project.findFirst({
-    where: {
-      id,
-      userId: user.id,
-    },
+  return prisma.project.findFirst({
+    where: { id, userId: user.id },
   });
-  return project as Project;
 }
 
-export async function updateProjectById(id: string, rawPayload: unknown) {
-  const { user, session } = await getCurrentSession();
-
-  if (!session || !user) {
-    throw new Error("Unauthorized");
-  }
+export async function updateProjectById(
+  id: string,
+  rawPayload: unknown
+): Promise<ActionResult> {
+  const user = await requireAuth();
 
   const parsed = projectSchema.safeParse(rawPayload);
   if (!parsed.success) {
-    throw new Error(parsed.error.issues.map((i) => i.message).join(", "));
+    return {
+      success: false,
+      error: parsed.error.issues.map((i) => i.message).join(", "),
+    };
   }
 
-  await prisma.project.update({
-    where: {
-      id,
-      userId: user.id,
-    },
-    data: parsed.data,
-  });
+  try {
+    const result = await prisma.project.updateMany({
+      where: { id, userId: user.id },
+      data: parsed.data,
+    });
+    if (result.count === 0) {
+      return { success: false, error: "Project not found." };
+    }
+  } catch {
+    return {
+      success: false,
+      error: "Failed to update project. Please try again.",
+    };
+  }
+
   revalidatePath(`/dashboard/projects`);
+  return { success: true, data: undefined };
 }
 
 export async function deleteProjectById(id: string) {
-  const { user, session } = await getCurrentSession();
+  const user = await requireAuth();
 
-  if (!session || !user) {
-    throw new Error("Unauthorized");
-  }
-
-  await prisma.project.delete({
-    where: {
-      id,
-      userId: user.id,
-    },
+  await prisma.project.deleteMany({
+    where: { id, userId: user.id },
   });
   revalidatePath(`/dashboard/projects`);
   redirect("/dashboard/projects");

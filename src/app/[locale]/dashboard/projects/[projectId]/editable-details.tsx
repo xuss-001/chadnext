@@ -29,20 +29,18 @@ export default function EditableDetails({
   });
 
   async function onSubmit(values: ProjectFormValues) {
-    try {
-      await updateProjectById(initialValues.id, values);
+    const result = await updateProjectById(initialValues.id, values);
+    if (!result.success) {
       toast({
-        title: "Project Updated successfully.",
-      });
-      form.reset();
-    } catch (error) {
-      console.log(error);
-      toast({
-        title: "Error creating project.",
-        description: "Please try again.",
+        title: result.error,
         variant: "destructive",
       });
+      return;
     }
+    toast({
+      title: "Project updated successfully.",
+    });
+    form.reset();
   }
   return (
     <Form {...form}>

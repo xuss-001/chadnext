@@ -25,7 +25,6 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { toast } from "~/hooks/use-toast";
-import { FreePlanLimitError } from "~/lib/utils";
 import { checkIfFreePlanLimitReached, createProject } from "./action";
 
 export const projectSchema = z.object({
@@ -46,30 +45,32 @@ export default function CreateProjectModal() {
   });
 
   async function onSubmit(values: ProjectFormValues) {
-    try {
-      const limitReached = await checkIfFreePlanLimitReached();
-      if (limitReached) {
-        throw new FreePlanLimitError();
-      }
-      await createProject(values);
+    const limitReached = await checkIfFreePlanLimitReached();
+    if (limitReached) {
       toast({
-        title: "Project created successfully.",
-      });
-      form.reset();
-      setIsOpen(false);
-    } catch (error) {
-      console.log(error);
-      if (error instanceof FreePlanLimitError) {
-        return toast({
-          title: "Free plan limit reached. Please upgrade your plan.",
-          variant: "destructive",
-        });
-      }
-      return toast({
-        title: "Error creating project. Please try again.",
+        title: "Free plan limit reached. Please upgrade your plan.",
         variant: "destructive",
       });
+      return;
     }
+
+    const result = await createProject(values);
+    if (!result.success) {
+      const isLimitError = result.error.toLowerCase().includes("limit");
+      toast({
+        title: isLimitError
+          ? "Free plan limit reached. Please upgrade your plan."
+          : result.error,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    toast({
+      title: "Project created successfully.",
+    });
+    form.reset();
+    setIsOpen(false);
   }
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>

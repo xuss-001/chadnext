@@ -5,8 +5,7 @@ import { prisma } from "~/lib/server/db";
 import { stripe } from "~/lib/server/payment";
 
 export async function POST(req: NextRequest) {
-  //@ts-expect-error Argument of type 'ReadableStream<any>' is not assignable to parameter of type 'ReadableStream | Readable | AsyncIterable<any>'
-  const body = await buffer(req.body);
+  const body = await buffer(req.body as AsyncIterable<any>);
   const signature = req.headers.get("Stripe-Signature");
 
   if (!signature) {
