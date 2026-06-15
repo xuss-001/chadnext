@@ -4,7 +4,7 @@ import { pricingPlans } from "~/config/subscription";
 import { getCurrentSession } from "~/lib/server/auth/session";
 import { getUserSubscriptionPlan } from "~/lib/server/payment";
 import { cn } from "~/lib/utils";
-import { getI18n, getScopedI18n } from "~/locales/server";
+import { getScopedI18n } from "~/locales/server";
 import { Badge } from "../ui/badge";
 import { buttonVariants } from "../ui/button";
 import {
@@ -20,7 +20,6 @@ export default async function Pricing() {
   const { user } = await getCurrentSession();
   const subscription = user ? await getUserSubscriptionPlan(user.id) : null;
   const t = await getScopedI18n("pricing");
-  const fullT = await getI18n();
 
   return (
     <section>
@@ -87,9 +86,7 @@ export default async function Pricing() {
                               !feature.included,
                           })}
                         >
-                          {fullT(
-                            `pricing.${plan.id}.${feature.key}` as any
-                          )}
+                          {t(`${plan.id}.${feature.key}` as any)}
                         </span>
                       </li>
                     ))}

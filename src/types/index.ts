@@ -34,7 +34,6 @@ export type SettingsValues = z.infer<typeof settingsSchema>;
 
 export type SubscriptionPlan = {
   name: string;
-  description: string;
   stripePriceId: string;
 };
 
