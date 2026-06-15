@@ -74,8 +74,25 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
         await updateUser(currentUser.id, data);
         toast({ title: "Updated successfully!" });
       } catch (error) {
-        console.log(JSON.stringify(error));
-        toast({ title: "Something went wrong.", variant: "destructive" });
+        console.error("Settings update error:", error);
+        const message = error instanceof Error ? error.message : "Unknown error";
+
+        if (message.includes("Unauthorized")) {
+          toast({
+            title: "Session expired. Please log in again.",
+            variant: "destructive",
+          });
+        } else if (message.startsWith("Validation failed:")) {
+          toast({
+            title: message.replace("Validation failed: ", ""),
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Something went wrong. Please try again.",
+            variant: "destructive",
+          });
+        }
       }
     });
   });

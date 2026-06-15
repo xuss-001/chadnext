@@ -13,9 +13,13 @@ export const updateUser = async (id: string, payload: payload) => {
     throw new Error("Unauthorized");
   }
 
-  const validated = settingsSchema.safeParse(payload);
+  const updateUserSchema = settingsSchema.omit({ email: true });
+  const validated = updateUserSchema.safeParse(payload);
   if (!validated.success) {
-    throw new Error("Invalid input data");
+    const issues = validated.error.issues
+      .map((i) => `${i.path.join(".")}: ${i.message}`)
+      .join(", ");
+    throw new Error(`Validation failed: ${issues}`);
   }
 
   const allowedFields = {

@@ -69,6 +69,6 @@ export const sendOTP = async ({ toMail, code, userName }: SendOTPProps) => {
     });
   } catch (error) {
     console.error("Failed to send OTP email:", error);
-    throw error;
+    throw new Error("Failed to send verification email. Please try again.");
   }
 };
