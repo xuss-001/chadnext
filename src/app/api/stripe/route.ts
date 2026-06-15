@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { type NextRequest } from "next/server";
+import type Stripe from "stripe";
 import { z } from "zod";
 import { siteConfig } from "~/config/site";
 import { proPlan } from "~/config/subscription";
@@ -28,21 +29,16 @@ export async function GET(req: NextRequest) {
       return Response.json({ url: stripeSession.url });
     }
 
-    if (!user.email) {
-      return new Response("User email is missing", { status: 400 });
-    }
-
     if (!proPlan.stripePriceId) {
       console.error("STRIPE_PRO_PLAN_ID is not configured");
       return new Response("Billing configuration error", { status: 500 });
     }
 
-    const stripeSession = await stripe.checkout.sessions.create({
+    const checkoutParams: Stripe.Checkout.SessionCreateParams = {
       success_url: billingUrl,
       cancel_url: billingUrl,
       payment_method_types: ["card"],
       mode: "subscription",
-      customer_email: user.email,
       line_items: [
         {
           price: proPlan.stripePriceId,
@@ -52,7 +48,18 @@ export async function GET(req: NextRequest) {
       metadata: {
         userId: user.id,
       },
-    });
+    };
+
+    if (subscriptionPlan.stripeCustomerId) {
+      checkoutParams.customer = subscriptionPlan.stripeCustomerId;
+    } else {
+      if (!user.email) {
+        return new Response("User email is missing", { status: 400 });
+      }
+      checkoutParams.customer_email = user.email;
+    }
+
+    const stripeSession = await stripe.checkout.sessions.create(checkoutParams);
     revalidatePath(`/dashboard/billing`);
     return new Response(JSON.stringify({ url: stripeSession.url }));
   } catch (error) {

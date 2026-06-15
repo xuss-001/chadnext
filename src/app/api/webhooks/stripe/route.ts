@@ -5,7 +5,7 @@ import { prisma } from "~/lib/server/db";
 import { stripe } from "~/lib/server/payment";
 
 export async function POST(req: NextRequest) {
-  const body = await buffer(req.body as AsyncIterable<any>);
+  const body = await buffer(req.body as unknown as AsyncIterable<any>);
   const signature = req.headers.get("Stripe-Signature");
 
   if (!signature) {
@@ -87,13 +87,15 @@ export async function POST(req: NextRequest) {
   } else if (event.type === "invoice.payment_succeeded") {
     const invoice = event.data.object as Stripe.Invoice;
 
-    const subscriptionId =
+    const rawSubscriptionId =
       invoice.parent?.subscription_details?.subscription;
 
-    if (!subscriptionId) {
-      console.error("Missing subscription ID in invoice");
+    if (!rawSubscriptionId || typeof rawSubscriptionId !== "string") {
+      console.error("Missing or invalid subscription ID in invoice");
       return new Response("Missing subscription ID in invoice", { status: 400 });
     }
+
+    const subscriptionId: string = rawSubscriptionId;
 
     const subscription =
       await stripe.subscriptions.retrieve(subscriptionId);
