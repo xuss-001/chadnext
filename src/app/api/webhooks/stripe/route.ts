@@ -7,81 +7,128 @@ import { stripe } from "~/lib/server/payment";
 export async function POST(req: NextRequest) {
   //@ts-expect-error Argument of type 'ReadableStream<any>' is not assignable to parameter of type 'ReadableStream | Readable | AsyncIterable<any>'
   const body = await buffer(req.body);
-  const headers = req.headers;
-  const signature = headers.get("Stripe-Signature") as string;
+  const signature = req.headers.get("Stripe-Signature");
 
-  let event: Stripe.Event | undefined = undefined;
+  if (!signature) {
+    return new Response("Missing Stripe-Signature header", { status: 400 });
+  }
+
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    console.error("STRIPE_WEBHOOK_SECRET is not configured");
+    return new Response("Webhook secret not configured", { status: 500 });
+  }
+
+  let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(
-      body,
-      signature,
-      process.env.STRIPE_WEBHOOK_SECRET as string
-    );
+    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
   } catch (error) {
     if (error instanceof Error) {
       return new Response(`Webhook Error: ${error.message}`, { status: 400 });
     }
+    return new Response("Webhook signature verification failed", {
+      status: 400,
+    });
   }
 
-  const eventData = event?.data.object as
+  const eventData = event.data.object as
     | Stripe.Checkout.Session
     | Stripe.Invoice;
 
   if (
-    event?.type === "checkout.session.completed" ||
-    event?.type === "checkout.session.async_payment_succeeded"
+    event.type === "checkout.session.completed" ||
+    event.type === "checkout.session.async_payment_succeeded"
   ) {
     const session = eventData as Stripe.Checkout.Session;
-    // Retrieve the subscription details from Stripe.
+
+    if (!session.subscription || typeof session.subscription !== "string") {
+      console.error("Missing or invalid subscription ID in checkout session");
+      return new Response("Missing subscription ID", { status: 400 });
+    }
+
+    if (!session.metadata?.userId) {
+      console.error("Missing userId in checkout session metadata");
+      return new Response("Missing user metadata", { status: 400 });
+    }
+
     const subscription = await stripe.subscriptions.retrieve(
-      session.subscription as string
+      session.subscription
     );
 
-    // Update the user stripe into in our database.
-    // Since this is the initial subscription, we need to update
-    // the subscription id and customer id.
+    if (!subscription.customer || typeof subscription.customer !== "string") {
+      console.error("Missing or invalid customer ID on subscription");
+      return new Response("Missing customer ID", { status: 400 });
+    }
+
+    const subscriptionItem = subscription.items.data[0];
+    if (!subscriptionItem) {
+      console.error("No subscription items found");
+      return new Response("Missing subscription items", { status: 400 });
+    }
+
+    if (!subscriptionItem.current_period_end) {
+      console.error("Missing current_period_end on subscription item");
+      return new Response("Missing subscription period end", { status: 400 });
+    }
+
     try {
       await prisma.user.update({
         where: {
-          id: session?.metadata?.userId,
+          id: session.metadata.userId,
         },
         data: {
           stripeSubscriptionId: subscription.id,
-          stripeCustomerId: subscription.customer as string,
-          stripePriceId: subscription.items.data[0].price.id,
+          stripeCustomerId: subscription.customer,
+          stripePriceId: subscriptionItem.price.id,
           stripeCurrentPeriodEnd: new Date(
-            subscription.items.data[0].current_period_end! * 1000
+            subscriptionItem.current_period_end * 1000
           ),
         },
       });
     } catch (error) {
-      console.error(error);
+      console.error("Failed to update user subscription:", error);
+      return new Response("Database update failed", { status: 500 });
     }
-  } else if (event?.type === "invoice.payment_succeeded") {
+  } else if (event.type === "invoice.payment_succeeded") {
     const invoice = eventData as Stripe.Invoice;
 
-    const subscriptionId = invoice.parent?.subscription_details?.subscription;
+    const subscriptionId =
+      invoice.parent?.subscription_details?.subscription;
 
-    // Retrieve the subscription details from Stripe.
-    const subscription = await stripe.subscriptions.retrieve(
-      subscriptionId as string
-    );
+    if (!subscriptionId) {
+      console.error("Missing subscription ID in invoice");
+      return new Response("Missing subscription ID in invoice", { status: 400 });
+    }
 
-    // Update the price id and set the new period end.
+    const subscription =
+      await stripe.subscriptions.retrieve(subscriptionId);
+
+    const subscriptionItem = subscription.items.data[0];
+    if (!subscriptionItem) {
+      console.error("No subscription items found in invoice");
+      return new Response("Missing subscription items", { status: 400 });
+    }
+
+    if (!subscriptionItem.current_period_end) {
+      console.error("Missing current_period_end on subscription item");
+      return new Response("Missing subscription period end", { status: 400 });
+    }
+
     try {
       await prisma.user.update({
         where: {
           stripeSubscriptionId: subscription.id,
         },
         data: {
-          stripePriceId: subscription.items.data[0].price.id,
+          stripePriceId: subscriptionItem.price.id,
           stripeCurrentPeriodEnd: new Date(
-            subscription.items.data[0].current_period_end! * 1000
+            subscriptionItem.current_period_end * 1000
           ),
         },
       });
     } catch (error) {
-      console.error(error);
+      console.error("Failed to update user subscription from invoice:", error);
+      return new Response("Database update failed", { status: 500 });
     }
   }
 

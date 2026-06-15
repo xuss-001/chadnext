@@ -3,7 +3,12 @@ import { freePlan, proPlan } from "~/config/subscription";
 import { prisma } from "~/lib/server/db";
 import { type UserSubscriptionPlan } from "~/types";
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
+const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+if (!stripeSecretKey) {
+  throw new Error("STRIPE_SECRET_KEY environment variable is not set");
+}
+
+export const stripe = new Stripe(stripeSecretKey, {
   apiVersion: "2025-03-31.basil",
   typescript: true,
 });
@@ -27,10 +32,10 @@ export async function getUserSubscriptionPlan(
     throw new Error("User not found");
   }
 
-  // Check if user is on a pro plan.
   const isPro = Boolean(
     user.stripePriceId &&
-      user.stripeCurrentPeriodEnd?.getTime()! + 86_400_000 > Date.now()
+      user.stripeCurrentPeriodEnd &&
+      user.stripeCurrentPeriodEnd.getTime() + 86_400_000 > Date.now()
   );
 
   const plan = isPro ? proPlan : freePlan;
@@ -38,7 +43,7 @@ export async function getUserSubscriptionPlan(
   return {
     ...plan,
     ...user,
-    stripeCurrentPeriodEnd: user.stripeCurrentPeriodEnd?.getTime()!,
+    stripeCurrentPeriodEnd: user.stripeCurrentPeriodEnd?.getTime() ?? 0,
     isPro,
     stripePriceId: user.stripePriceId || "",
   };

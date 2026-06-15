@@ -3,7 +3,16 @@ import { prisma } from "~/lib/server/db";
 import { sendOTP } from "~/lib/server/mail";
 
 export const POST = async (req: Request) => {
-  const body = await req.json();
+  let body: { email?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return new Response("Invalid request body", { status: 400 });
+  }
+
+  if (!body.email || typeof body.email !== "string" || !body.email.includes("@")) {
+    return new Response("A valid email is required", { status: 400 });
+  }
 
   try {
     const user = await prisma.user.upsert({

@@ -13,14 +13,12 @@ export async function GET(req: NextRequest) {
   try {
     const { user, session } = await getCurrentSession();
 
-    if (!session) {
+    if (!session || !user) {
       return new Response("Unauthorized", { status: 401 });
     }
 
     const subscriptionPlan = await getUserSubscriptionPlan(user.id);
 
-    // The user is on the pro plan.
-    // Create a portal session to manage subscription.
     if (subscriptionPlan.isPro && subscriptionPlan.stripeCustomerId) {
       const stripeSession = await stripe.billingPortal.sessions.create({
         customer: subscriptionPlan.stripeCustomerId,
@@ -30,14 +28,21 @@ export async function GET(req: NextRequest) {
       return Response.json({ url: stripeSession.url });
     }
 
-    // The user is on the free plan.
-    // Create a checkout session to upgrade.
+    if (!user.email) {
+      return new Response("User email is missing", { status: 400 });
+    }
+
+    if (!proPlan.stripePriceId) {
+      console.error("STRIPE_PRO_PLAN_ID is not configured");
+      return new Response("Billing configuration error", { status: 500 });
+    }
+
     const stripeSession = await stripe.checkout.sessions.create({
       success_url: billingUrl,
       cancel_url: billingUrl,
       payment_method_types: ["card"],
       mode: "subscription",
-      customer_email: user.email!,
+      customer_email: user.email,
       line_items: [
         {
           price: proPlan.stripePriceId,

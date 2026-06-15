@@ -9,7 +9,16 @@ import {
 import { prisma } from "~/lib/server/db";
 
 export const POST = async (req: Request, response: Response) => {
-  const body = await req.json();
+  let body: { email?: string; code?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return new Response("Invalid request body", { status: 400 });
+  }
+
+  if (!body.email || !body.code) {
+    return new Response("Email and code are required", { status: 400 });
+  }
 
   try {
     const user = await prisma.user.findFirst({
@@ -29,8 +38,14 @@ export const POST = async (req: Request, response: Response) => {
       });
     }
 
+    if (!user.email) {
+      return new Response("User email is missing", {
+        status: 400,
+      });
+    }
+
     const isValid = await verifyVerificationCode(
-      { id: user.id, email: user.email! },
+      { id: user.id, email: user.email },
       body.code
     );
 

@@ -7,8 +7,13 @@ export const freePlan: SubscriptionPlan = {
   stripePriceId: "",
 };
 
+const proPlanPriceId = process.env.STRIPE_PRO_PLAN_ID;
+if (!proPlanPriceId) {
+  console.warn("STRIPE_PRO_PLAN_ID is not configured. Pro plan checkout will not work.");
+}
+
 export const proPlan: SubscriptionPlan = {
   name: "PRO",
   description: "Now you have unlimited projects!",
-  stripePriceId: process.env.STRIPE_PRO_PLAN_ID as string,
+  stripePriceId: proPlanPriceId || "",
 };

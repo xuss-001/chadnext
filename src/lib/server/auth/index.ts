@@ -46,19 +46,24 @@ export async function verifyVerificationCode(
       return false;
     }
 
-    await tx.emailVerificationCode.delete({
-      where: {
-        id: databaseCode.id,
-      },
-    });
-
     if (Date.now() > databaseCode.expiresAt.getTime()) {
+      await tx.emailVerificationCode.delete({
+        where: {
+          id: databaseCode.id,
+        },
+      });
       return false;
     }
 
     if (databaseCode.email !== user.email) {
       return false;
     }
+
+    await tx.emailVerificationCode.delete({
+      where: {
+        id: databaseCode.id,
+      },
+    });
 
     return true;
   });
