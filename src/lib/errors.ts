@@ -1,9 +1,4 @@
-export type ErrorCode =
-  | "UNAUTHORIZED"
-  | "VALIDATION"
-  | "INPUT_INVALID"
-  | "EMAIL_SERVICE"
-  | "UNKNOWN";
+export type ErrorCode = "INPUT_INVALID" | "EMAIL_SERVICE";
 
 export class AppError extends Error {
   readonly code: ErrorCode;
@@ -12,18 +7,6 @@ export class AppError extends Error {
     super(message);
     this.name = this.constructor.name;
     this.code = code;
-  }
-}
-
-export class AuthError extends AppError {
-  constructor(message = "Unauthorized") {
-    super("UNAUTHORIZED", message);
-  }
-}
-
-export class ValidationError extends AppError {
-  constructor(message: string) {
-    super("VALIDATION", message);
   }
 }
 

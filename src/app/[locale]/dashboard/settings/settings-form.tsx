@@ -24,6 +24,7 @@ import {
   removeNewImageFromCDN,
   removeUserOldImageFromCDN,
   updateUser,
+  type RemoveImageResult,
   type UpdateUserResult,
 } from "./actions";
 
@@ -70,7 +71,13 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
     startTransition(async () => {
       try {
         if (currentUser.picture && isImageChanged) {
-          await removeUserOldImageFromCDN(data.picture, currentUser.picture);
+          const removeResult: RemoveImageResult = await removeUserOldImageFromCDN(
+            data.picture,
+            currentUser.picture
+          );
+          if (!removeResult.success) {
+            console.error("Failed to remove old image from CDN:", removeResult.error);
+          }
         }
         const result: UpdateUserResult = await updateUser(currentUser.id, data);
         if (result.success) {
@@ -90,10 +97,11 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
 
   const handleReset = async () => {
     if (isImageChanged) {
-      try {
-        await removeNewImageFromCDN(getValues().picture);
-      } catch (error) {
-        console.log(error);
+      const removeResult: RemoveImageResult = await removeNewImageFromCDN(
+        getValues().picture
+      );
+      if (!removeResult.success) {
+        console.error("Failed to remove new image from CDN:", removeResult.error);
       }
     }
     reset();

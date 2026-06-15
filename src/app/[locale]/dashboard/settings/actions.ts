@@ -45,31 +45,43 @@ export const updateUser = async (id: string, payload: payload): Promise<UpdateUs
   }
 };
 
+export type RemoveImageResult =
+  | { success: true }
+  | { success: false; error: string };
+
 export async function removeUserOldImageFromCDN(
   newImageUrl: string,
   currentImageUrl: string
-) {
-  if (!isOurCdnUrl(currentImageUrl)) return;
+): Promise<RemoveImageResult> {
+  if (!isOurCdnUrl(currentImageUrl)) {
+    return { success: true };
+  }
 
   try {
     const currentImageFileKey = getImageKeyFromUrl(currentImageUrl);
     if (currentImageFileKey) {
       await utapi.deleteFiles(currentImageFileKey);
     }
+    return { success: true };
   } catch (e) {
-    console.error("Failed to remove old image from CDN:", e);
+    const message = e instanceof Error ? e.message : "Unknown error";
+    return { success: false, error: message };
   }
 }
 
-export async function removeNewImageFromCDN(image: string) {
-  if (!isOurCdnUrl(image)) return;
+export async function removeNewImageFromCDN(image: string): Promise<RemoveImageResult> {
+  if (!isOurCdnUrl(image)) {
+    return { success: true };
+  }
 
   try {
     const imageFileKey = getImageKeyFromUrl(image);
     if (imageFileKey) {
       await utapi.deleteFiles(imageFileKey);
     }
+    return { success: true };
   } catch (e) {
-    console.error("Failed to remove new image from CDN:", e);
+    const message = e instanceof Error ? e.message : "Unknown error";
+    return { success: false, error: message };
   }
 }
