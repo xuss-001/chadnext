@@ -26,17 +26,25 @@ import {
 import { Input } from "~/components/ui/input";
 import { toast } from "~/hooks/use-toast";
 import { FreePlanLimitError } from "~/lib/utils";
+import { useScopedI18n } from "~/locales/client";
 import { checkIfFreePlanLimitReached, createProject } from "./action";
 
 export const projectSchema = z.object({
-  name: z.string().min(1, { message: "Please enter a project name." }),
-  domain: z.string().min(1, { message: "Please enter a project domain." }),
+  name: z.string().min(1),
+  domain: z.string().min(1),
 });
 
 export type ProjectFormValues = z.infer<typeof projectSchema>;
 
 export default function CreateProjectModal() {
   const [isOpen, setIsOpen] = useState(false);
+  const t = useScopedI18n("createProject");
+
+  const projectSchema = z.object({
+    name: z.string().min(1, { message: t("nameRequired") }),
+    domain: z.string().min(1, { message: t("domainRequired") }),
+  });
+
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectSchema),
     defaultValues: {
@@ -53,7 +61,7 @@ export default function CreateProjectModal() {
       }
       await createProject(values);
       toast({
-        title: "Project created successfully.",
+        title: t("createSuccess"),
       });
       form.reset();
       setIsOpen(false);
@@ -61,12 +69,12 @@ export default function CreateProjectModal() {
       console.log(error);
       if (error instanceof FreePlanLimitError) {
         return toast({
-          title: "Free plan limit reached. Please upgrade your plan.",
+          title: t("freePlanLimit"),
           variant: "destructive",
         });
       }
       return toast({
-        title: "Error creating project. Please try again.",
+        title: t("createError"),
         variant: "destructive",
       });
     }
@@ -81,12 +89,12 @@ export default function CreateProjectModal() {
           <Button size="icon" variant="ghost">
             <Icons.projectPlus className="h-8 w-8" />
           </Button>
-          <p className="text-xl font-medium">Create a project</p>
+          <p className="text-xl font-medium">{t("title")}</p>
         </Card>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Create Project</DialogTitle>
+          <DialogTitle>{t("title")}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
@@ -95,7 +103,7 @@ export default function CreateProjectModal() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>{t("nameLabel")}</FormLabel>
                   <FormControl>
                     <Input placeholder="XYZ" {...field} />
                   </FormControl>
@@ -108,7 +116,7 @@ export default function CreateProjectModal() {
               name="domain"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Domain</FormLabel>
+                  <FormLabel>{t("domainLabel")}</FormLabel>
                   <FormControl>
                     <Input placeholder="xyz.com" {...field} />
                   </FormControl>
@@ -121,7 +129,7 @@ export default function CreateProjectModal() {
                 {form.formState.isSubmitting && (
                   <Icons.spinner className={"mr-2 h-5 w-5 animate-spin"} />
                 )}
-                Create
+                {t("createButton")}
               </Button>
             </DialogFooter>
           </form>

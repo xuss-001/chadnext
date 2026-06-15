@@ -19,6 +19,7 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { useToast } from "~/hooks/use-toast";
+import { useScopedI18n } from "~/locales/client";
 import { settingsSchema, type SettingsValues } from "~/types";
 import {
   removeNewImageFromCDN,
@@ -37,6 +38,7 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
   const oldImage = useRef(currentUser.picture ?? "");
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
+  const t = useScopedI18n("settings");
 
   const form = useForm<SettingsValues>({
     resolver: zodResolver(settingsSchema),
@@ -72,10 +74,10 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
           await removeUserOldImageFromCDN(data.picture, currentUser.picture);
         }
         await updateUser(currentUser.id, data);
-        toast({ title: "Updated successfully!" });
+        toast({ title: t("updateSuccess") });
       } catch (error) {
         console.log(JSON.stringify(error));
-        toast({ title: "Something went wrong.", variant: "destructive" });
+        toast({ title: t("updateError"), variant: "destructive" });
       }
     });
   });
@@ -107,9 +109,9 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
           name="picture"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Picture</FormLabel>
+              <FormLabel>{t("picture")}</FormLabel>
               <FormDescription>
-                Click on the avatar to upload new one.
+                {t("pictureDescription")}
               </FormDescription>
               <FormControl>
                 <Avatar className="group relative h-28 w-28 rounded-full">
@@ -128,9 +130,9 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Name</FormLabel>
+              <FormLabel>{t("name")}</FormLabel>
               <FormControl>
-                <Input placeholder="Your name" {...field} />
+                <Input placeholder={t("name")} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -141,12 +143,12 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
+              <FormLabel>{t("email")}</FormLabel>
               <FormControl>
                 <Input
                   className="bg-muted"
                   readOnly
-                  placeholder="Your email address"
+                  placeholder={t("email")}
                   {...field}
                 />
               </FormControl>
@@ -162,10 +164,10 @@ export default function SettingsForm({ currentUser }: { currentUser: User }) {
             {isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Updating...
+                {t("updating")}
               </>
             ) : (
-              "Update"
+              t("update")
             )}
           </Button>
         </div>

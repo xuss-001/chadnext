@@ -132,13 +132,13 @@ export default async function RootLayout({
         )}
       >
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <AnnouncementBanner />
-          <Header />
-          <main>
-            {children}
-            {loginDialog}
-          </main>
           <I18nProviderClient locale={locale}>
+            <AnnouncementBanner />
+            <Header />
+            <main>
+              {children}
+              {loginDialog}
+            </main>
             <Footer />
           </I18nProviderClient>
           <Toaster />

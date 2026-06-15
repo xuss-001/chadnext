@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useScopedI18n } from "~/locales/client";
 import { buttonVariants } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import Icons from "../shared/icons";
@@ -9,21 +10,21 @@ import LogoutButton from "../shared/logout-button";
 
 const navItems = [
   {
-    title: "Projects",
+    titleKey: "projects",
     href: "/dashboard/projects",
     icon: Icons.projectPlus,
   },
   {
-    title: "Billing",
+    titleKey: "billing",
     href: "/dashboard/billing",
     icon: Icons.billing,
   },
   {
-    title: "Settings",
+    titleKey: "settings",
     href: "/dashboard/settings",
     icon: Icons.settings,
   },
-];
+] as const;
 
 interface SidebarNavProps extends React.HTMLAttributes<HTMLElement> {
   className?: string;
@@ -32,6 +33,7 @@ interface SidebarNavProps extends React.HTMLAttributes<HTMLElement> {
 export default function SidebarNav({ className, ...props }: SidebarNavProps) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href;
+  const t = useScopedI18n("sidebar");
   return (
     <nav
       className={cn("flex h-full gap-x-2 lg:flex-col lg:gap-y-1.5", className)}
@@ -49,7 +51,7 @@ export default function SidebarNav({ className, ...props }: SidebarNavProps) {
             "justify-start"
           )}
         >
-          {<item.icon className="mr-2 h-4 w-4 " />} {item.title}
+          {<item.icon className="mr-2 h-4 w-4 " />} {t(item.titleKey)}
         </Link>
       ))}
 

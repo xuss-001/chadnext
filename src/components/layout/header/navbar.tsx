@@ -4,8 +4,10 @@ import { Session } from "@prisma/client";
 import { MenuIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import LocaleToggler from "~/components/shared/locale-toggler";
 import LogoutButton from "~/components/shared/logout-button";
+import ThemeToggle from "~/components/shared/theme-toggle";
 import { buttonVariants } from "~/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "~/components/ui/sheet";
 import { cn } from "~/lib/utils";
@@ -51,6 +53,10 @@ export default function Navbar({
           </Link>
         </div>
         <div className="flex items-center gap-x-2">
+          <Suspense>
+            <LocaleToggler />
+          </Suspense>
+          <ThemeToggle />
           {session ? (
             <Link
               href="/dashboard"
@@ -111,6 +117,12 @@ export default function Navbar({
                   {headerText.login}
                 </Link>
               )}
+            </div>
+            <div className="flex items-center gap-4">
+              <Suspense>
+                <LocaleToggler />
+              </Suspense>
+              <ThemeToggle />
             </div>
           </div>
         </SheetContent>

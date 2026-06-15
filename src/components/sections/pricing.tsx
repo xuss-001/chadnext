@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getCurrentSession } from "~/lib/server/auth/session";
 import { getUserSubscriptionPlan } from "~/lib/server/payment";
 import { cn } from "~/lib/utils";
+import { getScopedI18n } from "~/locales/server";
+import { freePlan, proPlan } from "~/config/subscription";
 import { Badge } from "../ui/badge";
 import { buttonVariants } from "../ui/button";
 import {
@@ -27,48 +29,49 @@ interface Plan {
   features: PlanFeature[];
 }
 
-const plans: Plan[] = [
-  {
-    title: "Free Plan",
-    description: "Get started with the basics",
-    price: 0,
-    isPro: false,
-    features: [
-      { text: "Up to 3 projects", included: true },
-      { text: "Basic analytics", included: true },
-      { text: "Community support", included: true },
-      { text: "Custom domains", included: false },
-      { text: "Priority support", included: false },
-    ],
-  },
-  {
-    title: "Pro Plan",
-    description: "Unlock powerful features",
-    price: 10,
-    isPro: true,
-    features: [
-      { text: "Unlimited projects", included: true },
-      { text: "Advanced analytics", included: true },
-      { text: "Community support", included: true },
-      { text: "Custom domains", included: true },
-      { text: "Priority email support", included: true },
-    ],
-  },
-];
-
 export default async function Pricing() {
   const { user } = await getCurrentSession();
   const subscription = user ? await getUserSubscriptionPlan(user.id) : null;
+  const t = await getScopedI18n("pricing");
+
+  const plans: Plan[] = [
+    {
+      title: t("freePlan"),
+      description: t("freeDescription"),
+      price: 0,
+      isPro: false,
+      features: [
+        { text: t("free.projects"), included: true },
+        { text: t("free.analytics"), included: true },
+        { text: t("free.support"), included: true },
+        { text: t("free.customDomains"), included: false },
+        { text: t("free.prioritySupport"), included: false },
+      ],
+    },
+    {
+      title: t("proPlan"),
+      description: t("proDescription"),
+      price: 10,
+      isPro: true,
+      features: [
+        { text: t("pro.projects"), included: true },
+        { text: t("pro.analytics"), included: true },
+        { text: t("pro.support"), included: true },
+        { text: t("pro.customDomains"), included: true },
+        { text: t("pro.prioritySupport"), included: true },
+      ],
+    },
+  ];
 
   return (
     <section>
       <div className="container space-y-8 py-12 md:py-16 lg:py-20">
         <div className="mx-auto flex max-w-2xl flex-col items-center space-y-4 text-center">
           <h2 className="font-heading text-4xl font-bold md:text-5xl">
-            Pricing
+            {t("title")}
           </h2>
           <p className="max-w-md text-balance leading-normal text-muted-foreground sm:text-lg sm:leading-7">
-            Choose the plan that’s right for you and start building.
+            {t("subtitle")}
           </p>
         </div>
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:mx-auto lg:max-w-4xl">
@@ -79,7 +82,7 @@ export default async function Pricing() {
 
             return (
               <Card
-                key={plan.title}
+                key={plan.isPro ? "pro" : "free"}
                 className={cn(
                   "relative flex flex-col transition duration-200 ease-in-out",
                   {
@@ -92,7 +95,7 @@ export default async function Pricing() {
                   <CardTitle>{plan.title}</CardTitle>
                   {isCurrentPlan && (
                     <Badge variant="outline" className="absolute right-4 top-4">
-                      Current Plan
+                      {t("currentPlan")}
                     </Badge>
                   )}
                   <CardDescription>{plan.description}</CardDescription>
@@ -103,7 +106,7 @@ export default async function Pricing() {
                       ${plan.price}
                     </span>
                     <span className="text-sm font-semibold leading-6 tracking-wide text-muted-foreground">
-                      /month
+                      {t("perMonth")}
                     </span>
                   </p>
                   <ul className="space-y-3 text-sm">
@@ -137,9 +140,9 @@ export default async function Pricing() {
                     >
                       {user
                         ? subscription?.isPro
-                          ? "Manage Plan"
-                          : "Upgrade to Pro"
-                        : "Get Started"}
+                          ? t("managePlan")
+                          : t("upgradeToPro")
+                        : t("getStarted")}
                     </Link>
                   ) : (
                     (!user || !subscription) && (
@@ -150,7 +153,7 @@ export default async function Pricing() {
                           "w-full"
                         )}
                       >
-                        Get Started
+                        {t("getStarted")}
                       </Link>
                     )
                   )}
