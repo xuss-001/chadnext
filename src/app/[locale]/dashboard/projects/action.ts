@@ -10,6 +10,25 @@ import { getUserSubscriptionPlan } from "~/lib/server/payment";
 
 const MAX_FREE_PROJECTS = 3;
 
+export enum ActionErrorCode {
+  VALIDATION_ERROR = "VALIDATION_ERROR",
+  FREE_PLAN_LIMIT_REACHED = "FREE_PLAN_LIMIT_REACHED",
+  PROJECT_NOT_FOUND = "PROJECT_NOT_FOUND",
+  UNAUTHORIZED = "UNAUTHORIZED",
+  INTERNAL_ERROR = "INTERNAL_ERROR",
+}
+
+type ActionResult<T = void> =
+  | { success: true; data: T }
+  | { success: false; error: string; code: ActionErrorCode };
+
+function error(
+  code: ActionErrorCode,
+  message: string
+): ActionResult<never> {
+  return { success: false, error: message, code };
+}
+
 const projectSchema = z.object({
   name: z
     .string()
@@ -25,20 +44,17 @@ const projectSchema = z.object({
     ),
 });
 
-type ProjectPayload = z.infer<typeof projectSchema>;
-
-type ActionResult<T = void> =
-  | { success: true; data: T }
-  | { success: false; error: string };
-
-function requireAuth() {
-  return getCurrentSession().then(({ user, session }) => {
-    if (!session || !user) {
-      throw new Error("Unauthorized");
-    }
-    return user;
-  });
+async function requireAuth() {
+  const { user, session } = await getCurrentSession();
+  if (!session || !user) {
+    throw new Error("Unauthorized");
+  }
+  return user;
 }
+
+type TxCreateResult =
+  | { ok: true }
+  | { ok: false; reason: "FREE_PLAN_LIMIT" };
 
 export async function createProject(
   rawPayload: unknown
@@ -47,55 +63,53 @@ export async function createProject(
 
   const parsed = projectSchema.safeParse(rawPayload);
   if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues.map((i) => i.message).join(", "),
-    };
+    return error(
+      ActionErrorCode.VALIDATION_ERROR,
+      parsed.error.issues.map((i) => i.message).join(", ")
+    );
   }
 
+  let txResult: TxCreateResult;
   try {
-    await prisma.$transaction(async (tx) => {
+    txResult = await prisma.$transaction(async (tx) => {
       const subscriptionPlan = await getUserSubscriptionPlan(user.id);
       if (!subscriptionPlan.isPro) {
         const count = await tx.project.count({
           where: { userId: user.id },
         });
         if (count >= MAX_FREE_PROJECTS) {
-          throw new Error("__FREE_PLAN_LIMIT__");
+          return { ok: false, reason: "FREE_PLAN_LIMIT" } as const;
         }
       }
 
       await tx.project.create({
         data: {
           ...parsed.data,
-          user: {
-            connect: { id: user.id },
-          },
+          user: { connect: { id: user.id } },
         },
       });
+
+      return { ok: true } as const;
     });
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "__FREE_PLAN_LIMIT__"
-    ) {
-      return {
-        success: false,
-        error:
-          "Free plan limit reached. Please upgrade to create more projects.",
-      };
-    }
-    return {
-      success: false,
-      error: "Failed to create project. Please try again.",
-    };
+  } catch {
+    return error(
+      ActionErrorCode.INTERNAL_ERROR,
+      "Failed to create project. Please try again."
+    );
+  }
+
+  if (!txResult.ok) {
+    return error(
+      ActionErrorCode.FREE_PLAN_LIMIT_REACHED,
+      "Free plan limit reached. Please upgrade to create more projects."
+    );
   }
 
   revalidatePath(`/dashboard/projects`);
   return { success: true, data: undefined };
 }
 
-export async function checkIfFreePlanLimitReached() {
+export async function checkIfFreePlanLimitReached(): Promise<boolean> {
   const user = await requireAuth();
 
   const subscriptionPlan = await getUserSubscriptionPlan(user.id);
@@ -111,11 +125,10 @@ export async function checkIfFreePlanLimitReached() {
 export async function getProjects(): Promise<Project[]> {
   const user = await requireAuth();
 
-  const projects = await prisma.project.findMany({
+  return prisma.project.findMany({
     where: { userId: user.id },
     orderBy: { createdAt: "desc" },
   });
-  return projects;
 }
 
 export async function getProjectById(
@@ -136,37 +149,60 @@ export async function updateProjectById(
 
   const parsed = projectSchema.safeParse(rawPayload);
   if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues.map((i) => i.message).join(", "),
-    };
+    return error(
+      ActionErrorCode.VALIDATION_ERROR,
+      parsed.error.issues.map((i) => i.message).join(", ")
+    );
   }
 
+  let result: { count: number };
   try {
-    const result = await prisma.project.updateMany({
+    result = await prisma.project.updateMany({
       where: { id, userId: user.id },
       data: parsed.data,
     });
-    if (result.count === 0) {
-      return { success: false, error: "Project not found." };
-    }
   } catch {
-    return {
-      success: false,
-      error: "Failed to update project. Please try again.",
-    };
+    return error(
+      ActionErrorCode.INTERNAL_ERROR,
+      "Failed to update project. Please try again."
+    );
+  }
+
+  if (result.count === 0) {
+    return error(
+      ActionErrorCode.PROJECT_NOT_FOUND,
+      "Project not found."
+    );
   }
 
   revalidatePath(`/dashboard/projects`);
   return { success: true, data: undefined };
 }
 
-export async function deleteProjectById(id: string) {
+export async function deleteProjectById(
+  id: string
+): Promise<ActionResult> {
   const user = await requireAuth();
 
-  await prisma.project.deleteMany({
-    where: { id, userId: user.id },
-  });
+  let result: { count: number };
+  try {
+    result = await prisma.project.deleteMany({
+      where: { id, userId: user.id },
+    });
+  } catch {
+    return error(
+      ActionErrorCode.INTERNAL_ERROR,
+      "Failed to delete project. Please try again."
+    );
+  }
+
+  if (result.count === 0) {
+    return error(
+      ActionErrorCode.PROJECT_NOT_FOUND,
+      "Project not found."
+    );
+  }
+
   revalidatePath(`/dashboard/projects`);
   redirect("/dashboard/projects");
 }

@@ -30,15 +30,11 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const eventData = event.data.object as
-    | Stripe.Checkout.Session
-    | Stripe.Invoice;
-
   if (
     event.type === "checkout.session.completed" ||
     event.type === "checkout.session.async_payment_succeeded"
   ) {
-    const session = eventData as Stripe.Checkout.Session;
+    const session = event.data.object as Stripe.Checkout.Session;
 
     if (!session.subscription || typeof session.subscription !== "string") {
       console.error("Missing or invalid subscription ID in checkout session");
@@ -89,7 +85,7 @@ export async function POST(req: NextRequest) {
       return new Response("Database update failed", { status: 500 });
     }
   } else if (event.type === "invoice.payment_succeeded") {
-    const invoice = eventData as Stripe.Invoice;
+    const invoice = event.data.object as Stripe.Invoice;
 
     const subscriptionId =
       invoice.parent?.subscription_details?.subscription;
@@ -129,6 +125,10 @@ export async function POST(req: NextRequest) {
       console.error("Failed to update user subscription from invoice:", error);
       return new Response("Database update failed", { status: 500 });
     }
+  } else {
+    // Intentionally ignore other event types (e.g. customer.subscription.updated,
+    // invoice.payment_failed, etc.). Return 200 so Stripe doesn't retry them.
+    return new Response(null, { status: 200 });
   }
 
   return new Response(null, { status: 200 });

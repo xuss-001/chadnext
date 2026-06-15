@@ -15,20 +15,26 @@ import { Button } from "~/components/ui/button";
 import { Card, CardDescription, CardTitle } from "~/components/ui/card";
 import { toast } from "~/hooks/use-toast";
 import { isRedirectError } from "~/lib/utils";
-import { deleteProjectById } from "../action";
+import { ActionErrorCode, deleteProjectById } from "../action";
 
 export default function DeleteCard({ id }: { id: string }) {
   const [pending, startTransition] = useTransition();
   const handleDelete = async () => {
     startTransition(() =>
       deleteProjectById(id)
-        .then(() => {
-          toast({
-            title: "Project deleted successfully.",
-          });
+        .then((result) => {
+          if (!result.success) {
+            const title =
+              result.code === ActionErrorCode.PROJECT_NOT_FOUND
+                ? "Project not found."
+                : result.error;
+            toast({
+              title,
+              variant: "destructive",
+            });
+          }
         })
         .catch((error) => {
-          console.log(error);
           if (!isRedirectError(error)) {
             toast({
               title: "Error deleting project.",

@@ -15,7 +15,7 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { toast } from "~/hooks/use-toast";
-import { updateProjectById } from "../action";
+import { ActionErrorCode, updateProjectById } from "../action";
 import { projectSchema, type ProjectFormValues } from "../create-project-modal";
 
 export default function EditableDetails({
@@ -31,8 +31,12 @@ export default function EditableDetails({
   async function onSubmit(values: ProjectFormValues) {
     const result = await updateProjectById(initialValues.id, values);
     if (!result.success) {
+      const title =
+        result.code === ActionErrorCode.PROJECT_NOT_FOUND
+          ? "Project not found."
+          : result.error;
       toast({
-        title: result.error,
+        title,
         variant: "destructive",
       });
       return;

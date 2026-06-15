@@ -25,7 +25,11 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { toast } from "~/hooks/use-toast";
-import { checkIfFreePlanLimitReached, createProject } from "./action";
+import {
+  ActionErrorCode,
+  checkIfFreePlanLimitReached,
+  createProject,
+} from "./action";
 
 export const projectSchema = z.object({
   name: z.string().min(1, { message: "Please enter a project name." }),
@@ -56,11 +60,12 @@ export default function CreateProjectModal() {
 
     const result = await createProject(values);
     if (!result.success) {
-      const isLimitError = result.error.toLowerCase().includes("limit");
-      toast({
-        title: isLimitError
+      const title =
+        result.code === ActionErrorCode.FREE_PLAN_LIMIT_REACHED
           ? "Free plan limit reached. Please upgrade your plan."
-          : result.error,
+          : result.error;
+      toast({
+        title,
         variant: "destructive",
       });
       return;
